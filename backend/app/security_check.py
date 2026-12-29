@@ -1,53 +1,89 @@
-# backend/security_check.py
-
-import requests
-from urllib.parse import urlparse
-import ssl
+import ipaddress
 import socket
-import datetime
+import ssl
+import time
+from urllib.parse import urljoin, urlparse
 
-def is_https(url):
-    parsed_url = urlparse(url)
-    return parsed_url.scheme == 'https'
+import certifi
+import requests
 
-def get_ssl_expiry_date(url):
-    hostname = urlparse(url).hostname
-    context = ssl.create_default_context()
-    
-    with socket.create_connection((hostname, 443)) as sock:
-        with context.wrap_socket(sock, server_hostname=hostname) as ssock:
-            ssl_info = ssock.getpeercert()
-            expiry_date_str = ssl_info['notAfter']
-            expiry_date = datetime.datetime.strptime(expiry_date_str, '%b %d %H:%M:%S %Y %Z')
-            return expiry_date
+TIMEOUT = 10
+MAX_REDIRECTS = 5
 
-def has_valid_ssl_certificate(url):
+SECURITY_HEADERS = {
+    'Strict-Transport-Security': 'Makes browsers always use HTTPS',
+    'Content-Security-Policy': 'Limits which scripts and content can load',
+    'X-Content-Type-Options': 'Stops browsers guessing file types',
+    'X-Frame-Options': 'Stops other sites embedding this one (clickjacking)',
+    'Referrer-Policy': 'Controls what is shared with other sites',
+}
+
+
+class InvalidURL(ValueError):
+    """The address can't or shouldn't be checked."""
+
+
+def normalise(url):
+    url = url.strip()
+    return url if '://' in url else f'https://{url}'
+
+
+def check_public(url):
+    """Refuse private addresses, so the tool can't be used to reach internal systems (SSRF)."""
+    parts = urlparse(url)
+    if parts.scheme not in ('http', 'https') or not parts.hostname:
+        raise InvalidURL('Enter a web address such as https://example.com')
     try:
-        expiry_date = get_ssl_expiry_date(url)
-        return expiry_date > datetime.datetime.now()
-    except Exception as e:
-        print(f"SSL certificate check failed: {e}")
-        return False
+        found = socket.getaddrinfo(parts.hostname, None)
+    except (socket.gaierror, UnicodeError):
+        raise InvalidURL('That website could not be found')
+    if not all(ipaddress.ip_address(entry[4][0].split('%')[0]).is_global for entry in found):
+        raise InvalidURL('Private and local addresses are not allowed')
 
-def get_security_headers(url):
+
+def fetch(url):
+    """Follow redirects one at a time, checking each address."""
+    for _ in range(MAX_REDIRECTS + 1):
+        check_public(url)
+        with requests.get(url, timeout=TIMEOUT, allow_redirects=False, stream=True) as response:
+            if not response.is_redirect:
+                return response
+            url = urljoin(url, response.headers['Location'])
+    raise InvalidURL('The website redirects too many times')
+
+
+def certificate_days_left(hostname):
+    """Days until the certificate expires, or None if it isn't valid."""
     try:
-        response = requests.get(url)
-        headers = response.headers
-        return {
-            'Strict-Transport-Security': headers.get('Strict-Transport-Security', None),
-            'Content-Security-Policy': headers.get('Content-Security-Policy', None),
-            'X-Content-Type-Options': headers.get('X-Content-Type-Options', None),
-            'X-Frame-Options': headers.get('X-Frame-Options', None),
-            'X-XSS-Protection': headers.get('X-XSS-Protection', None),
-        }
-    except Exception as e:
-        print(f"Failed to fetch security headers: {e}")
-        return {}
+        context = ssl.create_default_context(cafile=certifi.where())
+        with socket.create_connection((hostname, 443), timeout=TIMEOUT) as sock:
+            with context.wrap_socket(sock, server_hostname=hostname) as tls:
+                expires = ssl.cert_time_to_seconds(tls.getpeercert()['notAfter'])
+        return int((expires - time.time()) // 86400)
+    except OSError:
+        return None
+
 
 def check_website_security(url):
-    results = {
-        'is_https': is_https(url),
-        'has_valid_ssl_certificate': has_valid_ssl_certificate(url),
-        'security_headers': get_security_headers(url)
+    try:
+        response = fetch(normalise(url))
+    except requests.RequestException:
+        raise InvalidURL('Could not connect to that website')
+
+    final = urlparse(response.url)
+    days_left = certificate_days_left(final.hostname)
+    checks = [
+        {'name': 'HTTPS', 'passed': final.scheme == 'https',
+         'detail': 'Visitors end up on an encrypted page'},
+        {'name': 'Certificate', 'passed': days_left is not None,
+         'detail': 'No valid certificate found' if days_left is None else f'Valid for {days_left} more days'},
+    ]
+    for name, purpose in SECURITY_HEADERS.items():
+        checks.append({'name': name, 'passed': name in response.headers, 'detail': purpose})
+
+    return {
+        'url': response.url,
+        'passed': sum(check['passed'] for check in checks),
+        'total': len(checks),
+        'checks': checks,
     }
-    return results

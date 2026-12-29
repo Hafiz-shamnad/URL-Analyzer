@@ -1,77 +1,53 @@
+# URL Analyzer
 
-# Url Analyzer Tool
+Enter a website and see whether it uses HTTPS, has a valid certificate and sends the security headers that protect its visitors.
 
-Check the security status of any website with this URL Analyzer Tool, built using React and Flask.
+![Results for example.com, with 2 of 7 checks passed](docs/screenshot.png)
 
-## Features
+## What it checks
 
-- **HTTPS Status**: Verify if a website is served securely over HTTPS.
-- **SSL Certificate Validity**: Check the validity of the SSL certificate.
-- **Security Headers**: Ensure essential security headers are properly configured.
+| Check | Why it matters |
+|---|---|
+| HTTPS | Visitors end up on an encrypted page |
+| Certificate | It is trusted, matches the site and hasn't expired |
+| `Strict-Transport-Security` | Browsers always use HTTPS |
+| `Content-Security-Policy` | Limits which scripts and content can load |
+| `X-Content-Type-Options` | Stops browsers guessing file types |
+| `X-Frame-Options` | Stops other sites embedding the page (clickjacking) |
+| `Referrer-Policy` | Controls what is shared with other sites |
 
-## Installation
+## Protected against SSRF
 
-Follow these steps to set up the project locally:
+A tool that opens any address you type can be tricked into reaching systems inside its own network. URL Analyzer looks up each address first and refuses private and local ones. It follows redirects one at a time, so a public site can't redirect it to an internal address.
 
-1. **Clone the repository**:
+## Run it
 
-   ```bash
-   git clone https://github.com/your-username/URL-Analyzer.git
-   cd URL-Analyzer
-   ```
+```bash
+git clone https://github.com/Hafiz-shamnad/URL-Analyzer.git
+cd URL-Analyzer/backend
+python -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+python app/app.py
+```
 
-2. **Install dependencies**:
+Open http://localhost:5000.
 
-   - Backend (Flask):
-     ```bash
-     cd backend
-     pip install -r requirements.txt
-     ```
-   
-   - Frontend (React):
-     ```bash
-     cd frontend
-     npm install
-     ```
+There is also a JSON API: `GET /api/check-security?url=example.com`
 
-3. **Start the backend server**:
+## Tests
 
-   ```bash
-   cd backend
-   python app.py
-   ```
+```bash
+pip install pytest
+python -m pytest
+```
 
-4. **Start the frontend development server**:
+## Limits
 
-   ```bash
-   cd frontend
-   npm start
-   ```
-
-5. **Open your browser**:
-
-   Visit `http://localhost:3000` to use the Website Security Checker.
-
-## Usage
-
-1. Enter the URL of the website you want to check in the input field.
-2. Click on the "Check Security" button.
-3. View the results including HTTPS status, SSL certificate validity, security headers, and a security rating on a scale of 1-10.
-
-## Technologies Used
-
-- **Frontend**: React, JavaScript, HTML, CSS
-- **Backend**: Flask (Python)
-- **Additional Tools**: Axios, Bootstrap (for styling)
-
-## Contributing
-
-Contributions are welcome! If you find any issues or have suggestions for improvements, please create an issue or submit a pull request.
+- It checks that each header is present, not how well it is configured
+- It checks one page, not the whole site
+- A site could change its DNS between the safety check and the request, so don't run it as a public service without network rules too
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE](./LICENSE) file for more details.
-
-## Acknowledgments
-
-- This project was inspired by the need to easily assess website security for personal and small business websites.
+[MIT](LICENSE)

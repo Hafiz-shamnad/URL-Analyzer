@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>URL Analyzer</title>
+  <style>
+    :root { --bg: #f5f6f4; --card: #fff; --text: #18211c; --muted: #5d6963; --line: #dce1dd; --pass: #14713d; --fail: #b3341f; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #111512; --card: #1a201c; --text: #e8ede9; --muted: #9ba7a0; --line: #2d3630; --pass: #5fce8d; --fail: #ff8d78; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+    main { max-width: 680px; margin: 0 auto; padding: 56px 20px; }
+    h1 { margin: 0; font-size: 30px; }
+    .intro { margin: 6px 0 26px; color: var(--muted); }
+    form { display: flex; gap: 10px; }
+    input { flex: 1; min-width: 0; padding: 12px 14px; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+    button { padding: 12px 20px; font: inherit; font-weight: 600; color: var(--bg); background: var(--text); border: 0; border-radius: 8px; cursor: pointer; }
+    button:disabled { opacity: .5; }
+    #result { margin-top: 30px; }
+    .score { font-size: 22px; font-weight: 600; }
+    .url { color: var(--muted); overflow-wrap: anywhere; }
+    ul { list-style: none; margin: 16px 0 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+    li { display: grid; grid-template-columns: 1fr auto; gap: 0 16px; padding: 12px 16px; }
+    li + li { border-top: 1px solid var(--line); }
+    li strong { overflow-wrap: anywhere; }
+    li small { grid-column: 1; color: var(--muted); font-size: 14px; }
+    .pass { color: var(--pass); font-weight: 600; }
+    .fail, .error { color: var(--fail); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>URL Analyzer</h1>
+    <p class="intro">Check a website's HTTPS, certificate and security headers.</p>
+    <form>
+      <input name="url" aria-label="Web address" placeholder="example.com" autocomplete="url" required autofocus>
+      <button>Check</button>
+    </form>
+    <div id="result" aria-live="polite"></div>
+  </main>
+  <script>
+    const form = document.querySelector('form');
+    const result = document.querySelector('#result');
+    const button = document.querySelector('button');
+
+    // textContent only: nothing from the checked site is ever treated as HTML
+    function add(parent, tag, text, className = '') {
+      const element = document.createElement(tag);
+      element.textContent = text;
+      element.className = className;
+      return parent.appendChild(element);
+    }
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      button.disabled = true;
+      result.textContent = 'Checking…';
+      try {
+        const response = await fetch('/api/check-security?url=' + encodeURIComponent(form.url.value));
+        const data = await response.json();
+        result.textContent = '';
+        if (!response.ok) return add(result, 'p', data.error, 'error');
+        add(result, 'div', `${data.passed} of ${data.total} checks passed`, 'score');
+        add(result, 'div', data.url, 'url');
+        const list = add(result, 'ul', '');
+        for (const check of data.checks) {
+          const item = add(list, 'li', '');
+          add(item, 'strong', check.name);
+          add(item, 'span', check.passed ? 'Pass' : 'Missing', check.passed ? 'pass' : 'fail');
+          add(item, 'small', check.detail);
+        }
+      } catch {
+        result.textContent = '';
+        add(result, 'p', 'Something went wrong. Try again.', 'error');
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

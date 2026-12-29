@@ -1,29 +1,25 @@
-# backend/app.py
+from flask import Flask, jsonify, render_template, request
 
-from flask import Flask, jsonify, request, send_from_directory
-from security_check import check_website_security
-from flask_cors import CORS
+from security_check import InvalidURL, check_website_security
+
+app = Flask(__name__)
 
 
-app = Flask(__name__, static_folder='../frontend')
-CORS(app)
+@app.get('/')
+def index():
+    return render_template('index.html')
 
-@app.route('/api/check-security', methods=['GET'])
+
+@app.get('/api/check-security')
 def check_security():
-    url = request.args.get('url')
-    
-    if not url:
-        return jsonify({'error': 'URL is required'}), 400
-    
+    url = request.args.get('url', '')
+    if not url.strip():
+        return jsonify({'error': 'Enter a web address'}), 400
     try:
-        results = check_website_security(url)
-        return jsonify(results)
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify(check_website_security(url))
+    except InvalidURL as error:
+        return jsonify({'error': str(error)}), 400
 
-@app.route('/')
-def serve_frontend():
-    return send_from_directory(app.static_folder, 'index.html')
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run()
