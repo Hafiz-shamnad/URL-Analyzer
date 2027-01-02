@@ -1,4 +1,4 @@
-# URL Analyzer
+# LinkIntel
 
 Paste a link and see whether it looks safe before you open it. It runs 36 checks, gives a score out of 100 and explains every warning in plain words.
 
@@ -41,7 +41,7 @@ The blocklists did most of this work: without them, 30 of the 130 were marked da
 
 ## Protected against SSRF
 
-A tool that opens any address can be tricked into reaching systems inside its own network. URL Analyzer:
+A tool that opens any address can be tricked into reaching systems inside its own network. LinkIntel:
 
 - refuses private and local addresses
 - follows redirects one at a time and checks each one
@@ -52,8 +52,8 @@ A tool that opens any address can be tricked into reaching systems inside its ow
 You need Python 3.10 or newer.
 
 ```bash
-git clone https://github.com/Hafiz-shamnad/URL-Analyzer.git
-cd URL-Analyzer/backend
+git clone https://github.com/Hafiz-shamnad/LinkIntel.git
+cd LinkIntel/backend
 python -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
@@ -73,7 +73,7 @@ python -m pytest
 
 ## Privacy
 
-The website's name, never the full link, is sent to Cloudflare, Control D, DNS4EU, Quad9 and the domain's registry. The website itself is opened from the computer that runs URL Analyzer. Recent checks stay in your browser.
+The website's name, never the full link, is sent to Cloudflare, Control D, DNS4EU, Quad9 and the domain's registry. The website itself is opened from the computer that runs LinkIntel. Recent checks stay in your browser.
 
 ## Limits
 

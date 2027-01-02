@@ -34,7 +34,7 @@ ABOUT = {
     'headers': {'Always HTTPS': 'Strict-Transport-Security', 'Script rules': 'Content-Security-Policy', 'No clickjacking': 'X-Frame-Options or frame-ancestors', 'File types': 'X-Content-Type-Options',
                 'Visitor privacy': 'Referrer-Policy', 'Cookies': 'Secure and HttpOnly cookies', 'Quiet server': 'Doesn’t reveal software versions'},
 }
-AGENT = 'Mozilla/5.0 (compatible; URL-Analyzer; +https://github.com/Hafiz-shamnad/URL-Analyzer)'
+AGENT = 'Mozilla/5.0 (compatible; LinkIntel; +https://github.com/Hafiz-shamnad/LinkIntel)'
 
 
 # Broken certificates are opened on purpose, and reported by the certificate check

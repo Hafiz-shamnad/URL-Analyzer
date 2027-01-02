@@ -138,7 +138,7 @@ async function run() {
     draw();
     history.write([{ asked: data.asked, host: data.host, score: data.score, verdict: data.verdict, at: new Date().toISOString() }, ...history.read().filter(entry => entry.asked !== data.asked)].slice(0, 30));
   } catch {
-    fail('Couldn’t finish the check. Make sure URL Analyzer is still running, then try again.');
+    fail('Couldn’t finish the check. Make sure LinkIntel is still running, then try again.');
   } finally {
     button.disabled = false;
     button.textContent = 'Check link';
